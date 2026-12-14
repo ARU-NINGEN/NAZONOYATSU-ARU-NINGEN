@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新規会員登録 | SmartPortal クラウドサービス</title>
+  <!-- Tailwind CSS の読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f3f4f6;
+      color: #1f2937;
+      overflow-x: hidden;
+    }
+
+    /* 4. 利用規約の極細スクロールバー (2px) */
+    .ultra-thin-scroll::-webkit-scrollbar {
+      width: 2px;
+    }
+    .ultra-thin-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .ultra-thin-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+    }
+
+    /* トーストアニメーション */
+    @keyframes slideUpFade {
+      0% { transform: translateY(100%) scale(0.95); opacity: 0; }
+      15% { transform: translateY(0) scale(1); opacity: 1; }
+      85% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(20px) scale(0.95); opacity: 0; }
+    }
+    .toast-anim {
+      animation: slideUpFade 3.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 画面シェイク演出 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .shake-effect {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* スライダーのカスタムスタイル */
+    input[type=range].tilt-slider {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type=range].tilt-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      margin-top: -8px;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+      border: 2px solid white;
+    }
+    input[type=range].tilt-slider::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      cursor: pointer;
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    /* 「規」の字の点に擬態する本物のチェックボックス */
+    .hidden-dot-checkbox {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 1px;
+      background-color: #1f2937;
+      cursor: pointer;
+      vertical-align: middle;
+      transition: all 0.2s;
+      position: relative;
+      top: -2px;
+      margin-left: -1px;
+    }
+    .hidden-dot-checkbox.checked {
+      background-color: #10b981;
+      box-shadow: 0 0 6px #10b981;
+      transform: scale(1.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between select-none">
+
+  <!-- 常時表示：ステータスバー（経過時間・イライラ度・ミュート） -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 font-bold text-blue-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+        </svg>
+        <span>SmartPortal ID</span>
+      </div>
+
+      <div class="flex items-center gap-3 sm:gap-5">
+        <!-- 経過時間 -->
+        <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-full font-mono text-slate-700">
+          <span>⏱️ 経過:</span>
+          <span id="timer-display" class="font-bold text-slate-900">00:00</span>
+        </div>
+
+        <!-- トラップ発動回数（イライラ度） -->
+        <div class="flex items-center gap-1.5 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full text-red-700">
+          <span>💢 罠発動:</span>
+          <span id="trap-count-display" class="font-bold text-red-600 text-sm sm:text-base">0</span>
+          <span class="text-xs">回</span>
+        </div>
+
+        <!-- ミュート切替 -->
+        <button id="mute-btn" type="button" class="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition" title="効果音のオン/オフ">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ：一見清潔感ある会員登録フォーム -->
+  <main id="main-container" class="flex-grow max-w-2xl w-full mx-auto px-4 py-8">
+    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 sm:p-10">
+      <div class="text-center mb-8">
+        <span class="inline-block px-3 py-1 bg-blue-50 text-blue-600 text-xs font-semibold rounded-full mb-2">無料アカウント作成</span>
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">新規会員登録</h1>
+        <p class="text-sm text-gray-500 mt-2">必要事項をご入力の上、登録手続きを完了してください。<br class="hidden sm:inline">通常、わずか1分で完了します。</p>
+      </div>
+
+      <form id="hell-form" onsubmit="return false;" class="space-y-8">
+
+        <!-- ギミック1：お名前入力（逆転＆変換妨害ダイアログ） -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="name-input" class="block text-sm font-semibold text-gray-700">
+              お名前（フルネーム） <span class="text-red-500">*</span>
+            </label>
+            <span id="name-status" class="text-xs text-gray-400">未入力</span>
+          </div>
+          <input
+            type="text"
+            id="name-input"
+            placeholder="例：山田 太郎"
+            autocomplete="off"
+            class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition text-gray-800"
+          >
+          <p class="text-xs text-gray-400">※全角・半角どちらでもご入力いただけます。</p>
+        </div>
+
+        <!-- ギミック2：電話番号入力（1桁ずつ加減算UI＋連動ズレ） -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-sm font-semibold text-gray-700">
+              携帯電話番号（11桁） <span class="text-red-500">*</span>
+            </label>
+            <span class="text-xs text-blue-600 font-medium">セキュリティ保護のため手入力不可</span>
+          </div>
+          <div class="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 overflow-x-auto">
+            <div id="phone-digits-container" class="flex items-center justify-center gap-1 sm:gap-1.5 min-w-max">
+              <!-- JSで11桁のスピナーを生成 -->
+            </div>
+          </div>
+          <p class="text-xs text-gray-400">※「090」「080」「070」から始まる11桁の番号を設定してください。</p>
+        </div>
+
+        <!-- ギミック3：生年月日（ランダム並び年＆連打遡りカレンダー月） -->
+        <div class="space-y-2">
+          <label class="block text-sm font-semibold text-gray-700">
+            生年月日 <span class="text-red-500">*</span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- 年：完全ランダムドロップダウン -->
+            <div>
+              <span class="block text-xs text-gray-500 mb-1">誕生年</span>
+              <select id="birth-year" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">選択してください</option>
+              </select>
+            </div>
+
+            <!-- 月：2026年から1ヶ月ずつ遡るしかない苦行UI -->
+            <div>
+              <span class="block text-xs text-gray-500 mb-1">誕生月（現在から遡及）</span>
+              <div class="flex items-center justify-between border border-gray-300 rounded-xl bg-white px-2 py-1.5">
+                <button type="button" id="prev-month-btn" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg text-xs font-bold active:scale-95 transition">
+                  ◀ 前月
+                </button>
+                <span id="birth-month-display" class="text-xs sm:text-sm font-bold text-gray-800">2026年12月</span>
+                <button type="button" id="next-month-btn" class="px-2 py-1 bg-gray-100 text-gray-400 rounded-lg text-xs cursor-not-allowed" title="未来には進めません">
+                  次月 ▶
+                </button>
+              </div>
+            </div>
+
+            <!-- 日：普通のセレクト（ただし選ばないと進めない） -->
+            <div>
+              <span class="block text-xs text-gray-500 mb-1">誕生日</span>
+              <select id="birth-day" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">日を選択</option>
+              </select>
+            </div>
+          </div>
+          <p class="text-xs text-gray-400">※誕生年と「誕生月」の西暦が一致している必要があります。（西暦1年〜2026年対応・弥生時代の方も大歓迎！）</p>
+        </div>
+
+        <!-- ギミック5：謎の必須項目「人間証明（重力量調整）」 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-sm font-semibold text-gray-700">
+              人間証明（重力バランス認証） <span class="text-red-500">*</span>
+            </label>
+            <span id="human-verify-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-700">
+              未認証（目標: 77%で3秒静止）
+            </span>
+          </div>
+
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <p class="text-xs text-gray-600">
+              下のバーの傾き（重力）を調整し、ボールをちょうど <strong class="text-blue-600">77%</strong> の位置で <strong class="text-blue-600">3.0秒間</strong> 静止させてください。
+            </p>
+
+            <!-- 物理演算トラック -->
+            <div class="relative w-full h-10 bg-white rounded-xl border border-gray-300 overflow-hidden shadow-inner flex items-center">
+              <!-- 77% ターゲットゾーン -->
+              <div class="absolute top-0 bottom-0 bg-emerald-100/80 border-x-2 border-emerald-400 flex items-center justify-center" style="left: 75.5%; width: 3%;">
+                <span class="text-[9px] font-bold text-emerald-700">77</span>
+              </div>
+              <!-- 転がるボール -->
+              <div id="physics-ball" class="absolute w-5 h-5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 shadow-md transition-none" style="left: 10%;"></div>
+            </div>
+
+            <!-- 傾き操作スライダー -->
+            <div class="flex items-center gap-3">
+              <span class="text-xs text-gray-500">左傾</span>
+              <input type="range" id="tilt-slider" min="-50" max="50" value="0" class="tilt-slider w-full">
+              <span class="text-xs text-gray-500">右傾</span>
+            </div>
+
+            <div class="flex justify-between items-center text-xs font-mono text-gray-600">
+              <span>現在位置: <strong id="ball-pos-text" class="text-gray-900">10.0%</strong></span>
+              <span>静止カウント: <strong id="hold-timer-text" class="text-emerald-600">0.0 / 3.0秒</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ギミック4：利用規約の罠 -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-sm font-semibold text-gray-700">
+              利用<span class="relative inline-block">規<span id="real-agree-dot" class="hidden-dot-checkbox" title="おや？"></span></span>約への同意 <span class="text-red-500">*</span>
+            </label>
+            <span id="terms-read-status" class="text-xs text-red-500 font-medium">※最後までお読みください</span>
+          </div>
+
+          <!-- 極細スクロールバー＆バネ跳ね返りBOX -->
+          <div id="terms-box" class="ultra-thin-scroll relative h-36 overflow-y-scroll p-4 rounded-xl border border-gray-300 bg-gray-50 text-xs text-gray-600 leading-relaxed">
+            <p class="font-bold text-gray-800 mb-2">第1条（本規約の適用）</p>
+            <p class="mb-3">本規約は、SmartPortal（以下「当社」といいます）が提供する一切のサービスの利用条件を定めるものです。ユーザーは本サービスを利用することにより、理不尽なUI仕様に耐え抜く精神力を有しているものとみなされます。</p>
+            <p class="font-bold text-gray-800 mb-2">第2条（スクロールの原則）</p>
+            <p class="mb-3">利用規約は一言一句丁寧に読む必要があります。勢いよく一番下までスクロールした場合、読み飛ばし防止のため自動的に先頭へ戻される場合があります。</p>
+
+            <!-- 途中に隠された固定ピン -->
+            <div class="my-4 p-2.5 bg-white border border-dashed border-gray-300 rounded-lg flex items-center justify-between">
+              <span class="text-[11px] text-gray-500">※読み飛ばし防止チェックポイント</span>
+              <button type="button" id="scroll-pin-btn" class="px-2.5 py-1 text-[11px] rounded bg-gray-200 hover:bg-blue-100 text-gray-700 font-medium transition">
+                📌 スクロール固定ピンを刺す
+              </button>
+            </div>
+
+            <p class="font-bold text-gray-800 mb-2">第3条（同意の意思表示）</p>
+            <p class="mb-3">一般的な「同意する」チェックボックスは装飾です。真の同意を示すには、規約見出しの「規」の字にある小さな点をクリックする必要があります。</p>
+            <p class="font-bold text-gray-800 mb-2">第4条（音読宣誓の義務）</p>
+            <p class="mb-3">本規約は黙読を禁止しております。ユーザーはマイクに向かって指定された宣誓文を誠実に音読し、運営者への忠誠を証明しなければなりません。</p>
+            <p class="font-bold text-gray-800 mb-2">第5条（免責事項）</p>
+            <p class="mb-3">本フォームの操作によって生じたキーボードの破壊、マウスの連打による腱鞘炎、喉の枯れ、および精神的疲労について、当社は一切の責任を負いません。</p>
+            <p class="font-bold text-gray-800 mb-2">第6条（準拠法）</p>
+            <p>ここまでお読みいただきありがとうございます。あとは音読認証を済ませ、「規」の点にチェックを入れて、真の送信ボタンを探すだけです。</p>
+          </div>
+
+          <!-- 利用規約 音読認証エリア -->
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-gray-700">🗣️ 利用規約の音読宣誓（必須）</span>
+              <span id="recite-status-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-700">
+                未音読
+              </span>
+            </div>
+
+            <div class="p-3 rounded-lg bg-white border border-blue-200 text-xs text-gray-800 leading-relaxed select-text">
+              <span class="block text-[10px] font-bold text-blue-600 mb-1">▼ 以下の宣誓文を声に出してハッキリと読み上げてください</span>
+              「<strong id="recite-target-phrase" class="text-red-600">私は本規約の全条項を理解し運営者への絶対的忠誠と魂の譲渡に同意します</strong>」
+            </div>
+
+            <!-- 音声認識 / 音量誠実さゲージ -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px] text-gray-600">
+                <span>声の誠実さゲージ（0.8秒以上黙ると急速減少！）</span>
+                <span id="sincerity-percent" class="font-mono font-bold text-blue-600">0%</span>
+              </div>
+              <div class="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+                <div id="sincerity-bar" class="h-full bg-gradient-to-r from-amber-400 via-blue-500 to-emerald-500 transition-all duration-100" style="width: 0%;"></div>
+              </div>
+              <div id="speech-transcript-box" class="text-[11px] font-mono text-gray-500 bg-white px-2.5 py-1.5 rounded border border-gray-200 min-h-[28px] truncate">
+                認識テキスト: （待機中...）
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" id="start-recite-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition active:scale-95">
+                🎤 マイクで音読認証を開始
+              </button>
+              <button type="button" id="toggle-manual-recite-btn" class="text-[11px] text-gray-400 hover:text-gray-600 underline">
+                ※マイク環境がない方はこちら（手動音読モード）
+              </button>
+            </div>
+
+            <!-- マイクなし用：逃げ回る「発声中」6秒長押しモード -->
+            <div id="manual-recite-area" class="hidden pt-2 border-t border-slate-200 space-y-2">
+              <p class="text-[11px] text-gray-600">
+                宣誓文を心の中で音読しながら、下の<strong>「🗣️ 発声中（長押し）」</strong>ボタンを <strong class="text-red-600">6.0秒間</strong> 押し続けてください（ボタンはゆっくり逃げるのでカーソルを追従させてください）。
+              </p>
+              <div class="relative h-24 bg-white rounded-xl border border-dashed border-gray-300 overflow-hidden flex items-center justify-center">
+                <button
+                  type="button"
+                  id="manual-hold-btn"
+                  class="absolute px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold shadow select-none cursor-pointer"
+                  style="left: 50%; top: 50%; transform: translate(-50%, -50%);"
+                >
+                  🗣️ 発声中（長押し）
+                </button>
+              </div>
+              <div class="flex justify-between text-xs font-mono text-gray-600">
+                <span>口パク発声タイム:</span>
+                <span id="manual-hold-timer" class="font-bold text-rose-600">0.0 / 6.0秒</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- フェイクのチェックボックス群 -->
+          <div class="flex flex-wrap items-center gap-6 pt-1">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+              <input type="checkbox" id="fake-agree-cb" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+              <span>利用規約に同意する</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+              <input type="checkbox" id="fake-disagree-cb" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+              <span>利用規約に同意しない</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ギミック6：送信ボタンの極悪トラップ -->
+        <div class="pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-center gap-4 relative min-h-[72px]">
+          <!-- 逃げ回るキャンセルボタン -->
+          <button
+            type="button"
+            id="runaway-cancel-btn"
+            class="px-6 py-3 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:bg-gray-50 transition-all duration-150 shadow-sm z-20"
+          >
+            キャンセル
+          </button>
+
+          <!-- リセットトラップの青い登録ボタン -->
+          <button
+            type="button"
+            id="fake-submit-btn"
+            class="w-full sm:w-auto px-10 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base shadow-md hover:shadow-lg transition active:scale-95"
+          >
+            同意して登録する
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </main>
+
+  <!-- フッター：本物の送信ボタンが隠れている場所 + 極小ギブアップボタン -->
+  <footer class="py-6 px-4 text-center text-xs text-gray-400 border-t border-gray-200 bg-white">
+    <div class="max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p>
+        &copy; 2026 SmartPortal <span id="real-submit-trigger" class="cursor-pointer hover:text-gray-500 transition" title="登録を確定する">Inc.</span> All Rights Reserved.
+      </p>
+
+      <!-- 極小のギブアップ（ネタばらし・攻略ヒント）ボタン -->
+      <button
+        type="button"
+        id="giveup-btn"
+        class="text-[10px] text-gray-300 hover:text-gray-500 underline transition"
+      >
+        ギブアップ（攻略ヒントを見る）
+      </button>
+    </div>
+  </footer>
+
+  <!-- トースト通知コンテナ（画面下部） -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <!-- ギミック1用：カスタム確認モーダル（alert/confirm禁止のため独自実装） -->
+  <div id="name-confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+      <div class="flex items-center gap-2 text-amber-600 font-bold text-base">
+        <span>⚠️</span>
+        <span>入力内容の確認</span>
+      </div>
+      <p class="text-sm text-gray-700">
+        本当に「<strong id="modal-name-preview" class="text-blue-600"></strong>」というお名前でよろしいですか？<br>
+        <span class="text-xs text-gray-400">※「いいえ」を押すと入力欄がクリアされます。</span>
+      </p>
+      <div class="flex justify-end gap-3 pt-2">
+        <button type="button" id="modal-yes-btn" class="px-4 py-2 rounded-xl border border-gray-300 text-gray-600 text-sm hover:bg-gray-50">
+          はい
+        </button>
+        <!-- デフォルトでフォーカスされる「いいえ」ボタン -->
+        <button type="button" id="modal-no-btn" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-700 ring-2 ring-blue-300">
+          いいえ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 攻略ヒント（ネタばらし）モーダル -->
+  <div id="hint-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-gray-900">📖 初見殺しギミック攻略ガイド</h2>
+        <button type="button" id="close-hint-btn" class="text-gray-400 hover:text-gray-700 text-xl font-bold">&times;</button>
+      </div>
+      <ul class="space-y-3 text-xs sm:text-sm text-gray-700">
+        <li class="p-2.5 bg-slate-50 rounded-xl">
+          <strong>1. お名前入力：</strong> 入力すると逆順になるため、<strong>最初から逆さまに入力</strong>してください。確認ダイアログが出たら「はい」を押します（Enterキーを押すと「いいえ」が反応して消えます）。
+        </li>
+        <li class="p-2.5 bg-slate-50 rounded-xl">
+          <strong>2. 電話番号：</strong> 090/080/070から始まる11桁にします。たまに隣の桁が連動するので微調整してください。
+        </li>
+        <li class="p-2.5 bg-slate-50 rounded-xl">
+          <strong>3. 生年月日：</strong> 西暦<strong>1年〜2026年（全2,026個）</strong>が完全ランダムに並んだリストから誕生年を探し、「前月」ボタンを連打して<strong>誕生年と同じ西暦の月</strong>まで遡ってください（弥生時代生まれの場合は約24,000回連打が必要です）。
+        </li>
+        <li class="p-2.5 bg-slate-50 rounded-xl">
+          <strong>4. 利用規約＆音読：</strong> 規約ボックス内の<strong>「📌 スクロール固定ピン」</strong>を押してから一番下までスクロールします。次に「🎤 マイクで音読認証を開始」で宣誓文を読み上げるか、「手動音読モード」の逃げるボタンを6秒間長押ししてください。同意チェックは「利用<strong>規</strong>約」の「規」の字の右上にある<strong>黒い点</strong>です。
+        </li>
+        <li class="p-2.5 bg-slate-50 rounded-xl">
+          <strong>5. 人間証明：</strong> スライダーを左右に微調整して、青い玉を<strong>77%（緑の枠）の中で3秒間静止</strong>させます。
+        </li>
+        <li class="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-900">
+          <strong>6. 本物の送信ボタン：</strong> 青い「同意して登録する」は全消去トラップです！画面一番下のコピーライト表記「© 2026 SmartPortal <strong>Inc.</strong>」の<strong>「Inc.」</strong>をクリックすると登録完了します！
+        </li>
+      </ul>
+      <div class="text-right pt-2">
+        <button type="button" id="close-hint-btn-bottom" class="px-5 py-2 bg-gray-800 text-white rounded-xl text-sm font-bold hover:bg-gray-700">
+          閉じて再挑戦する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- クリアリザルトモーダル -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100 space-y-6 text-center max-h-[90vh] overflow-y-auto">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 text-3xl mx-auto">
+        🎉
+      </div>
+      <div>
+        <p class="text-xs font-bold tracking-wider text-emerald-600 uppercase">REGISTRATION COMPLETE</p>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1">会員登録完了！</h2>
+        <p class="text-sm text-gray-500 mt-1">理不尽な地獄のUIを見事突破しました！</p>
+      </div>
+
+      <!-- 称号バッジ -->
+      <div class="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100">
+        <span class="text-xs text-blue-600 font-semibold">獲得した称号</span>
+        <div id="result-title" class="text-xl sm:text-2xl font-black text-indigo-900 mt-1">
+          鋼のメンタルを持つ聖人
+        </div>
+      </div>
+
+      <!-- スコア詳細 -->
+      <div class="grid grid-cols-2 gap-3 text-left">
+        <div class="p-3.5 rounded-xl bg-gray-50 border border-gray-200">
+          <span class="text-xs text-gray-500 block">クリアタイム</span>
+          <span id="result-time" class="text-xl font-mono font-bold text-gray-900">00:00</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-red-50 border border-red-100">
+          <span class="text-xs text-red-500 block">引っかかった罠</span>
+          <span id="result-traps" class="text-xl font-mono font-bold text-red-600">0 回</span>
+        </div>
+      </div>
+
+      <!-- 引っかかった罠の一覧 -->
+      <div class="text-left space-y-2">
+        <h3 class="text-xs font-bold text-gray-700 uppercase tracking-wider">💀 あなたの被害履歴（引っかかった罠一覧）</h3>
+        <div id="result-trap-list" class="max-h-36 overflow-y-auto p-3 rounded-xl bg-slate-900 text-slate-200 text-xs space-y-1.5 font-mono">
+          <!-- JSで挿入 -->
+        </div>
+      </div>
+
+      <button type="button" onclick="location.reload()" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base shadow-lg transition">
+        もう一度地獄を味わう（リプレイ）
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Web Audio API による効果音ジェネレーター
+     */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      // トラップ発動時の煽りブザー音
+      playTrap() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.28);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
+      // 軽いクリック・ギミック作動音
+      playBlip(freq = 520) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      // 認証成功・ピン固定音
+      playSuccess() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.15, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.25);
+        });
+      }
+
+      // クリアファンファーレ
+      playFanfare() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.54, 0.68];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + times[i]);
+          gain.gain.setValueAtTime(0.2, now + times[i]);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + times[i] + 0.4);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + times[i]);
+          osc.stop(now + times[i] + 0.4);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /**
+     * ゲーム全体の状態管理
+     */
+    const gameState = {
+      startTime: Date.now(),
+      isCleared: false,
+      trapCount: 0,
+      triggeredTraps: new Map(), // 罠名 -> 回数
+      fakeSubmitUsed: false,
+      scrollPinned: false,
+      termsReachedBottom: false,
+      termsRecited: false,
+      realAgreed: false,
+      humanVerified: false,
+      phoneDigits: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      currentYearMonth: { year: 2026, month: 12 },
+      nameConfirmTimer: null
+    };
+
+    // トラップ発動記録＆トースト表示＆シェイク演出
+    function triggerTrap(trapCategory, tauntMessage, shake = true) {
+      if (gameState.isCleared) return;
+      gameState.trapCount++;
+      document.getElementById('trap-count-display').textContent = gameState.trapCount;
+
+      const prevCount = gameState.triggeredTraps.get(trapCategory) || 0;
+      gameState.triggeredTraps.set(trapCategory, prevCount + 1);
+
+      sfx.playTrap();
+      showToast(tauntMessage);
+
+      if (shake) {
+        const container = document.getElementById('main-container');
+        container.classList.remove('shake-effect');
+        void container.offsetWidth; // リフロー強制
+        container.classList.add('shake-effect');
+      }
+    }
+
+    // トースト通知生成
+    function showToast(message, type = 'trap') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'success'
+        ? 'bg-emerald-600 text-white border-emerald-400'
+        : 'bg-gray-900 text-white border-red-500';
+      const icon = type === 'success' ? '✨' : '😈';
+
+      toast.className = `toast-anim flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border-l-4 text-xs sm:text-sm font-medium ${bgClass}`;
+      toast.innerHTML = `<span class="text-base">${icon}</span><span>${message}</span>`;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 3300);
+    }
+
+    // タイマー更新ループ
+    setInterval(() => {
+      if (gameState.isCleared) return;
+      const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+      const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const secs = String(elapsed % 60).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+    }, 1000);
+
+    // ミュートボタン
+    document.getElementById('mute-btn').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    /* ========================================================================
+       ギミック1：お名前入力（逆転＆変換妨害確認ダイアログ）
+       ======================================================================== */
+    const nameInput = document.getElementById('name-input');
+    const nameStatus = document.getElementById('name-status');
+    const nameModal = document.getElementById('name-confirm-modal');
+    const modalNamePreview = document.getElementById('modal-name-preview');
+    const modalNoBtn = document.getElementById('modal-no-btn');
+    const modalYesBtn = document.getElementById('modal-yes-btn');
+
+    let isComposing = false;
+    nameInput.addEventListener('compositionstart', () => { isComposing = true; });
+    nameInput.addEventListener('compositionend', () => {
+      isComposing = false;
+      reverseNameInput();
+    });
+
+    nameInput.addEventListener('input', () => {
+      if (!isComposing) {
+        reverseNameInput();
+      }
+    });
+
+    function reverseNameInput() {
+      const val = nameInput.value;
+      if (!val) {
+        nameStatus.textContent = '未入力';
+        return;
+      }
+      // 文字列を逆順にする初見殺し
+      const reversed = Array.from(val).reverse().join('');
+      nameInput.value = reversed;
+      nameStatus.textContent = `文字数: ${reversed.length}文字`;
+
+      if (reversed.length === 1) {
+        triggerTrap('お名前逆転トラップ', 'おっと！鏡文字モードが有効になっていますよ〜？', false);
+      }
+
+      // 入力から2.5秒後に悪意ある確認ダイアログを出す
+      clearTimeout(gameState.nameConfirmTimer);
+      gameState.nameConfirmTimer = setTimeout(() => {
+        if (nameInput.value.trim().length > 0 && nameModal.classList.contains('hidden')) {
+          openNameConfirmModal();
+        }
+      }, 2500);
+    }
+
+    function openNameConfirmModal() {
+      modalNamePreview.textContent = nameInput.value;
+      nameModal.classList.remove('hidden');
+      // デフォルトで「いいえ」にフォーカスを当てて連打勢を狩る
+      setTimeout(() => modalNoBtn.focus(), 50);
+    }
+
+    modalNoBtn.addEventListener('click', () => {
+      nameModal.classList.add('hidden');
+      nameInput.value = '';
+      nameStatus.textContent = 'リセット済';
+      triggerTrap('名前確認ダイアログの罠', '「いいえ」が選択されたため名前を消去しました！よく見て押しましょうね〜');
+    });
+
+    modalYesBtn.addEventListener('click', () => {
+      nameModal.classList.add('hidden');
+      sfx.playBlip(680);
+      showToast('お名前の確定を受け付けました（今のところは）', 'success');
+    });
+
+    /* ========================================================================
+       ギミック2：電話番号入力（1桁ずつ加減算UI＋連動ズレ）
+       ======================================================================== */
+    const phoneContainer = document.getElementById('phone-digits-container');
+
+    function renderPhoneUI() {
+      phoneContainer.innerHTML = '';
+      gameState.phoneDigits.forEach((digit, idx) => {
+        // ハイフン挿入 (3桁目と7桁目の後ろ)
+        if (idx === 3 || idx === 7) {
+          const hyphen = document.createElement('span');
+          hyphen.className = 'text-gray-400 font-bold px-0.5';
+          hyphen.textContent = '-';
+          phoneContainer.appendChild(hyphen);
+        }
+
+        const col = document.createElement('div');
+        col.className = 'flex flex-col items-center bg-white border border-gray-300 rounded-lg p-1 shadow-2xs';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'w-6 h-5 flex items-center justify-center text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 rounded font-bold active:scale-90';
+        upBtn.textContent = '▲';
+        upBtn.onclick = () => changePhoneDigit(idx, 1);
+
+        const numDisp = document.createElement('span');
+        numDisp.className = 'font-mono font-bold text-sm sm:text-base py-0.5 text-gray-800';
+        numDisp.textContent = digit;
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'w-6 h-5 flex items-center justify-center text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 rounded font-bold active:scale-90';
+        downBtn.textContent = '▼';
+        downBtn.onclick = () => changePhoneDigit(idx, -1);
+
+        col.appendChild(upBtn);
+        col.appendChild(numDisp);
+        col.appendChild(downBtn);
+        phoneContainer.appendChild(col);
+      });
+    }
+
+    function changePhoneDigit(index, delta) {
+      sfx.playBlip(440 + index * 20);
+      gameState.phoneDigits[index] = (gameState.phoneDigits[index] + delta + 10) % 10;
+
+      // 25%の確率で隣の桁が勝手にズレる初見殺し
+      if (Math.random() < 0.25) {
+        const neighbor = index === 10 ? 9 : index + 1;
+        gameState.phoneDigits[neighbor] = (gameState.phoneDigits[neighbor] + (Math.random() < 0.5 ? 1 : -1) + 10) % 10;
+        triggerTrap('電話番号の連動ズレ', 'おっと！指が滑って隣の桁まで動いちゃいましたね〜', false);
+      }
+      renderPhoneUI();
+    }
+
+    renderPhoneUI();
+
+    /* ========================================================================
+       ギミック3：生年月日（ランダム並び年＆連打遡りカレンダー月）
+       ======================================================================== */
+    const birthYearSelect = document.getElementById('birth-year');
+    const birthDaySelect = document.getElementById('birth-day');
+    const birthMonthDisplay = document.getElementById('birth-month-display');
+    const prevMonthBtn = document.getElementById('prev-month-btn');
+    const nextMonthBtn = document.getElementById('next-month-btn');
+
+    // 年を1〜2026まで生成し、完全ランダムにシャッフル（全2,026件の悪夢）
+    const years = [];
+    for (let y = 1; y <= 2026; y++) years.push(y);
+    for (let i = years.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [years[i], years[j]] = [years[j], years[i]];
+    }
+    const yearFragment = document.createDocumentFragment();
+    years.forEach(y => {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y < 100 ? `西暦${y}年（弥生時代）` : `${y}年`;
+      yearFragment.appendChild(opt);
+    });
+    birthYearSelect.appendChild(yearFragment);
+
+    birthYearSelect.addEventListener('click', () => {
+      if (!birthYearSelect.dataset.warned) {
+        birthYearSelect.dataset.warned = 'true';
+        triggerTrap('西暦1〜2026年ランダムリスト', '弥生時代から現代まで全2,026年を完全ランダム順に並べておきました！さあ探して！', false);
+      }
+    });
+
+    // 日を1〜31まで生成
+    for (let d = 1; d <= 31; d++) {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = `${d}日`;
+      birthDaySelect.appendChild(opt);
+    }
+
+    // 誕生月を1ヶ月ずつ遡るボタン
+    prevMonthBtn.addEventListener('click', () => {
+      sfx.playBlip(580);
+      gameState.currentYearMonth.month--;
+      if (gameState.currentYearMonth.month < 1) {
+        gameState.currentYearMonth.month = 12;
+        gameState.currentYearMonth.year--;
+      }
+      birthMonthDisplay.textContent = `${gameState.currentYearMonth.year}年${gameState.currentYearMonth.month}月`;
+
+      // 1年分遡ったところで煽りを入れる
+      if (gameState.currentYearMonth.year === 2025 && gameState.currentYearMonth.month === 11) {
+        triggerTrap('苦行の月遡りカレンダー', '生まれる日まで1ヶ月ずつ丁寧に遡りましょう！連打あるのみ！', false);
+      }
+    });
+
+    nextMonthBtn.addEventListener('click', () => {
+      triggerTrap('未来へのボタン', '過去に戻ることはできても、未来に進むことは許されません！');
+    });
+
+    /* ========================================================================
+       ギミック4：利用規約の罠（極細スクロール＋バネ跳ね返り＋隠しチェック）
+       ======================================================================== */
+    const termsBox = document.getElementById('terms-box');
+    const scrollPinBtn = document.getElementById('scroll-pin-btn');
+    const termsReadStatus = document.getElementById('terms-read-status');
+    const fakeAgreeCb = document.getElementById('fake-agree-cb');
+    const fakeDisagreeCb = document.getElementById('fake-disagree-cb');
+    const realAgreeDot = document.getElementById('real-agree-dot');
+
+    // スクロール固定ピン
+    scrollPinBtn.addEventListener('click', () => {
+      gameState.scrollPinned = true;
+      scrollPinBtn.textContent = '✅ ピン固定完了！';
+      scrollPinBtn.className = 'px-2.5 py-1 text-[11px] rounded bg-emerald-100 text-emerald-700 font-bold';
+      sfx.playSuccess();
+      showToast('スクロール固定ピンを刺しました！これで一番下まで読めます', 'success');
+    });
+
+    // スクロール監視（ピンなしで下まで行くとバネのように一番上へ戻る）
+    termsBox.addEventListener('scroll', () => {
+      const isAtBottom = termsBox.scrollTop + termsBox.clientHeight >= termsBox.scrollHeight - 4;
+      if (isAtBottom) {
+        if (!gameState.scrollPinned) {
+          termsBox.scrollTo({ top: 0, behavior: 'smooth' });
+          triggerTrap('利用規約バネ跳ね返り', '読み飛ばし検知！規約はちゃんと読みましょうね〜（一番上へ戻します）');
+        } else {
+          gameState.termsReachedBottom = true;
+          termsReadStatus.textContent = '✅ 読了済み';
+          termsReadStatus.className = 'text-xs text-emerald-600 font-bold';
+        }
+      }
+    });
+
+    // フェイク「同意する」チェックボックス -> 勝手に「同意しない」に切り替わる
+    fakeAgreeCb.addEventListener('change', () => {
+      if (fakeAgreeCb.checked) {
+        setTimeout(() => {
+          fakeAgreeCb.checked = false;
+          fakeDisagreeCb.checked = true;
+          triggerTrap('フェイク同意チェックボックス', 'おっと手が滑りましたね？「同意しない」にしておきました！');
+        }, 180);
+      }
+    });
+
+    fakeDisagreeCb.addEventListener('change', () => {
+      if (fakeDisagreeCb.checked) {
+        triggerTrap('同意しない選択', '同意しない場合は登録できませんよ〜（当然ですね）', false);
+      }
+    });
+
+    // 本物の同意チェック（「規」の字の点）
+    realAgreeDot.addEventListener('click', () => {
+      gameState.realAgreed = !gameState.realAgreed;
+      if (gameState.realAgreed) {
+        realAgreeDot.classList.add('checked');
+        sfx.playSuccess();
+        showToast('よくぞ見つけました！「規」の点の真の同意を確認しました！', 'success');
+      } else {
+        realAgreeDot.classList.remove('checked');
+      }
+    });
+
+    /* ========================================================================
+       ギミック4.5：利用規約の音読必須ギミック（音声認識＋音量ゲージ＆手動逃げ長押し）
+       ======================================================================== */
+    const reciteStatusBadge = document.getElementById('recite-status-badge');
+    const sincerityBar = document.getElementById('sincerity-bar');
+    const sincerityPercent = document.getElementById('sincerity-percent');
+    const speechTranscriptBox = document.getElementById('speech-transcript-box');
+    const startReciteBtn = document.getElementById('start-recite-btn');
+    const toggleManualReciteBtn = document.getElementById('toggle-manual-recite-btn');
+    const manualReciteArea = document.getElementById('manual-recite-area');
+    const manualHoldBtn = document.getElementById('manual-hold-btn');
+    const manualHoldTimerText = document.getElementById('manual-hold-timer');
+
+    let isReciting = false;
+    let sincerityScore = 0;
+    let lastVoiceTimestamp = 0;
+    let recognitionInstance = null;
+    let micStream = null;
+    let micAnimFrame = null;
+
+    function completeTermsRecitation(methodLabel) {
+      if (gameState.termsRecited) return;
+      gameState.termsRecited = true;
+      isReciting = false;
+      sincerityScore = 100;
+      sincerityBar.style.width = '100%';
+      sincerityPercent.textContent = '100%';
+      reciteStatusBadge.textContent = '✅ 音読宣誓完了！';
+      reciteStatusBadge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-700';
+      startReciteBtn.disabled = true;
+      startReciteBtn.textContent = '🎤 認証済み';
+      startReciteBtn.className = 'px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold opacity-80 cursor-default';
+      if (recognitionInstance) {
+        try { recognitionInstance.stop(); } catch (e) {}
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+      }
+      sfx.playSuccess();
+      showToast(`利用規約の音読宣誓（${methodLabel}）を確認しました！魂の譲渡を受け付けました！`, 'success');
+    }
+
+    startReciteBtn.addEventListener('click', async () => {
+      if (gameState.termsRecited) return;
+      if (isReciting) {
+        triggerTrap('音読中断トラップ', '途中で止めるなんて不誠実ですね！最初からやり直しです！');
+        sincerityScore = 0;
+        return;
+      }
+
+      isReciting = true;
+      sincerityScore = 0;
+      lastVoiceTimestamp = performance.now();
+      startReciteBtn.textContent = '🔴 聴取中... 宣誓文を音読してください！';
+      startReciteBtn.className = 'px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold animate-pulse';
+      speechTranscriptBox.textContent = '認識テキスト: マイクに向かってハッキリ音読してください...';
+
+      // 1. Web Speech API（音声認識）の起動試行
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        try {
+          recognitionInstance = new SpeechRecognition();
+          recognitionInstance.lang = 'ja-JP';
+          recognitionInstance.continuous = true;
+          recognitionInstance.interimResults = true;
+
+          recognitionInstance.onresult = (event) => {
+            if (gameState.termsRecited) return;
+            let fullText = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              fullText += event.results[i][0].transcript;
+            }
+            speechTranscriptBox.textContent = `認識テキスト: 「${fullText}」`;
+            lastVoiceTimestamp = performance.now();
+            sincerityScore = Math.min(100, sincerityScore + 18);
+
+            // キーワード判定（規約・忠誠・魂・同意のいずれか2つ以上、または十分長く喋る）
+            const keywords = ['規約', '全条項', '理解', '運営', '絶対', '忠誠', '魂', '譲渡', '同意'];
+            const matched = keywords.filter(kw => fullText.includes(kw));
+            if (matched.length >= 3 || (matched.length >= 2 && sincerityScore >= 85)) {
+              completeTermsRecitation('音声認識');
+            }
+          };
+
+          recognitionInstance.onerror = () => {
+            speechTranscriptBox.textContent = '認識テキスト: （音声認識制限中 - マイク音量誠実さゲージで判定します！）';
+          };
+
+          recognitionInstance.onend = () => {
+            if (isReciting && !gameState.termsRecited) {
+              try { recognitionInstance.start(); } catch (e) {}
+            }
+          };
+
+          recognitionInstance.start();
+        } catch (err) {
+          // SpeechRecognition不可の場合は音量判定へフォールバック
+        }
+      }
+
+      // 2. Web Audio API マイク音量監視（誠実さゲージ増減ループ）
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        sfx.init();
+        const source = sfx.ctx.createMediaStreamSource(micStream);
+        const analyser = sfx.ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        let lastTick = performance.now();
+        function monitorMic(now) {
+          if (!isReciting || gameState.termsRecited) return;
+          const dt = (now - lastTick) / 1000;
+          lastTick = now;
+
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+          const avgVolume = sum / dataArray.length;
+
+          if (avgVolume > 14) {
+            // 声が出ている
+            lastVoiceTimestamp = now;
+            sincerityScore = Math.min(100, sincerityScore + dt * 22);
+          } else {
+            // 0.8秒以上黙ると誠実さゲージが急速減少する初見殺し
+            if (now - lastVoiceTimestamp > 800) {
+              if (sincerityScore > 30) {
+                triggerTrap('音読の沈黙ペナルティ', '今黙りましたね！？誠意が足りないのでゲージを減らします！', false);
+                lastVoiceTimestamp = now; // 連続発火防止
+              }
+              sincerityScore = Math.max(0, sincerityScore - dt * 35);
+            }
+          }
+
+          sincerityBar.style.width = `${sincerityScore.toFixed(0)}%`;
+          sincerityPercent.textContent = `${sincerityScore.toFixed(0)}%`;
+
+          if (sincerityScore >= 100) {
+            completeTermsRecitation('声量誠実さ認証');
+            return;
+          }
+
+          micAnimFrame = requestAnimationFrame(monitorMic);
+        }
+        micAnimFrame = requestAnimationFrame(monitorMic);
+      } catch (micErr) {
+        speechTranscriptBox.textContent = '⚠️ マイクへのアクセスが拒否されました。右下の「手動音読モード」をお使いください！';
+        triggerTrap('マイクアクセス拒否', 'マイクが使えないようです！右下の「手動音読モード」で口パク修行をしてください！', false);
+        isReciting = false;
+        startReciteBtn.textContent = '🎤 マイクで音読認証を開始';
+        startReciteBtn.className = 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition';
+      }
+    });
+
+    // マイクなし環境用：手動音読モード（逃げ回る「発声中」ボタンを6.0秒長押し）
+    toggleManualReciteBtn.addEventListener('click', () => {
+      manualReciteArea.classList.toggle('hidden');
+      if (!manualReciteArea.classList.contains('hidden')) {
+        showToast('手動音読モード起動！逃げるボタンを6秒間押し続けてください', 'trap');
+      }
+    });
+
+    let isManualHolding = false;
+    let manualHoldElapsed = 0;
+    let manualBtnPos = { x: 50, y: 50 };
+    let manualBtnVel = { x: 18, y: 14 };
+    let lastManualFrame = performance.now();
+
+    function startManualHold(e) {
+      e.preventDefault();
+      if (gameState.termsRecited) return;
+      isManualHolding = true;
+      manualHoldBtn.classList.add('ring-4', 'ring-rose-300', 'scale-95');
+    }
+
+    function stopManualHold() {
+      if (!isManualHolding) return;
+      isManualHolding = false;
+      manualHoldBtn.classList.remove('ring-4', 'ring-rose-300', 'scale-95');
+      if (!gameState.termsRecited && manualHoldElapsed > 0.5) {
+        triggerTrap('手動音読ボタン離脱', `あ〜っ！${manualHoldElapsed.toFixed(1)}秒で指が離れました！最初からやり直しです！`, false);
+      }
+      manualHoldElapsed = 0;
+      manualHoldTimerText.textContent = '0.0 / 6.0秒';
+    }
+
+    manualHoldBtn.addEventListener('mousedown', startManualHold);
+    manualHoldBtn.addEventListener('touchstart', startManualHold);
+    window.addEventListener('mouseup', stopManualHold);
+    window.addEventListener('touchend', stopManualHold);
+    manualHoldBtn.addEventListener('mouseleave', stopManualHold);
+
+    function updateManualReciteLoop(now) {
+      const dt = Math.min((now - lastManualFrame) / 1000, 0.05);
+      lastManualFrame = now;
+
+      if (!gameState.isCleared && !gameState.termsRecited && isManualHolding) {
+        manualHoldElapsed += dt;
+        sincerityScore = Math.min(100, (manualHoldElapsed / 6.0) * 100);
+        sincerityBar.style.width = `${sincerityScore.toFixed(0)}%`;
+        sincerityPercent.textContent = `${sincerityScore.toFixed(0)}%`;
+        manualHoldTimerText.textContent = `${manualHoldElapsed.toFixed(1)} / 6.0秒`;
+
+        // ボタンが枠内をゆっくり逃げ回る
+        manualBtnPos.x += manualBtnVel.x * dt;
+        manualBtnPos.y += manualBtnVel.y * dt;
+        if (manualBtnPos.x < 18 || manualBtnPos.x > 82) manualBtnVel.x *= -1;
+        if (manualBtnPos.y < 22 || manualBtnPos.y > 78) manualBtnVel.y *= -1;
+        manualHoldBtn.style.left = `${manualBtnPos.x}%`;
+        manualHoldBtn.style.top = `${manualBtnPos.y}%`;
+
+        if (manualHoldElapsed >= 6.0) {
+          isManualHolding = false;
+          completeTermsRecitation('手動口パク長押し');
+        }
+      }
+      requestAnimationFrame(updateManualReciteLoop);
+    }
+    requestAnimationFrame(updateManualReciteLoop);
+
+    /* ========================================================================
+       ギミック5：人間証明（重力量調整物理演算スライダー）
+       ======================================================================== */
+    const tiltSlider = document.getElementById('tilt-slider');
+    const physicsBall = document.getElementById('physics-ball');
+    const ballPosText = document.getElementById('ball-pos-text');
+    const holdTimerText = document.getElementById('hold-timer-text');
+    const humanVerifyBadge = document.getElementById('human-verify-badge');
+
+    let ballPos = 10.0;      // 0 ~ 100 (%)
+    let ballVelocity = 0.0;
+    let holdSeconds = 0.0;
+    let lastFrameTime = performance.now();
+
+    function updatePhysics(now) {
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+
+      if (!gameState.isCleared && !gameState.humanVerified) {
+        const tilt = parseFloat(tiltSlider.value); // -50 ~ 50
+        // 重力加速度 + 微細なノイズ揺らぎ（意地悪仕様）
+        const noise = (Math.random() - 0.5) * 1.8;
+        const accel = tilt * 1.4 + noise;
+
+        ballVelocity += accel * dt;
+        ballVelocity *= 0.94; // 空気抵抗・摩擦
+        ballPos += ballVelocity * dt;
+
+        // 壁バウンド処理
+        if (ballPos < 0) {
+          ballPos = 0;
+          ballVelocity = Math.abs(ballVelocity) * 0.4;
+        } else if (ballPos > 96) {
+          ballPos = 96;
+          ballVelocity = -Math.abs(ballVelocity) * 0.4;
+        }
+
+        physicsBall.style.left = `${ballPos}%`;
+        ballPosText.textContent = `${ballPos.toFixed(1)}%`;
+
+        // 75.5% 〜 78.5% の範囲内で速度が小さければ静止カウント進行
+        if (ballPos >= 75.5 && ballPos <= 78.5 && Math.abs(ballVelocity) < 6.0) {
+          holdSeconds += dt;
+          if (holdSeconds >= 3.0) {
+            holdSeconds = 3.0;
+            gameState.humanVerified = true;
+            humanVerifyBadge.textContent = '✅ 人間認証完了！';
+            humanVerifyBadge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-700';
+            sfx.playSuccess();
+            showToast('人間証明（重力バランス認証）を突破しました！', 'success');
+          }
+        } else {
+          if (holdSeconds > 1.2) {
+            // 惜しいところで外れた時の煽り
+            triggerTrap('重力バランス崩壊', 'あぁ〜っ！惜しい！77%からズレたので最初からやり直しです！', false);
+          }
+          holdSeconds = 0;
+        }
+
+        holdTimerText.textContent = `${holdSeconds.toFixed(1)} / 3.0秒`;
+      }
+
+      requestAnimationFrame(updatePhysics);
+    }
+    requestAnimationFrame(updatePhysics);
+
+    /* ========================================================================
+       ギミック6：送信ボタンの極悪トラップ
+       ======================================================================== */
+    const runawayCancelBtn = document.getElementById('runaway-cancel-btn');
+    const fakeSubmitBtn = document.getElementById('fake-submit-btn');
+    const realSubmitTrigger = document.getElementById('real-submit-trigger');
+
+    // 逃げ回るキャンセルボタン
+    function moveCancelButton() {
+      const maxX = Math.min(window.innerWidth * 0.35, 160);
+      const maxY = 90;
+      const randX = (Math.random() - 0.5) * 2 * maxX;
+      const randY = (Math.random() - 0.5) * 2 * maxY;
+      runawayCancelBtn.style.transform = `translate(${randX}px, ${randY}px)`;
+      triggerTrap('逃げ回るキャンセルボタン', 'キャンセルなんてさせませんよ〜！', false);
+    }
+    runawayCancelBtn.addEventListener('mouseenter', moveCancelButton);
+    runawayCancelBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      moveCancelButton();
+    });
+
+    // 青い「同意して登録する」ボタン（フェイク＆全初期化トラップ）
+    fakeSubmitBtn.addEventListener('click', () => {
+      if (!gameState.fakeSubmitUsed) {
+        gameState.fakeSubmitUsed = true;
+        triggerTrap('フェイク初期化ボタン（1回目）', '全入力内容を初期化しました！……というのは嘘です。危なかったですね〜');
+        return;
+      }
+
+      // 2回目以降は容赦なく全リセット！
+      resetAllFormInputs();
+      triggerTrap('極悪全リセットボタン', '残念！それは「全入力内容を初期化する」ボタンです！最初からやり直し〜！');
+    });
+
+    function resetAllFormInputs() {
+      nameInput.value = '';
+      nameStatus.textContent = '初期化済';
+      gameState.phoneDigits = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      renderPhoneUI();
+      birthYearSelect.value = '';
+      birthDaySelect.value = '';
+      gameState.currentYearMonth = { year: 2026, month: 12 };
+      birthMonthDisplay.textContent = '2026年12月';
+      gameState.scrollPinned = false;
+      gameState.termsReachedBottom = false;
+      termsBox.scrollTop = 0;
+      termsReadStatus.textContent = '※最後までお読みください';
+      termsReadStatus.className = 'text-xs text-red-500 font-medium';
+      scrollPinBtn.textContent = '📌 スクロール固定ピンを刺す';
+      scrollPinBtn.className = 'px-2.5 py-1 text-[11px] rounded bg-gray-200 hover:bg-blue-100 text-gray-700 font-medium transition';
+      gameState.termsRecited = false;
+      isReciting = false;
+      sincerityScore = 0;
+      sincerityBar.style.width = '0%';
+      sincerityPercent.textContent = '0%';
+      reciteStatusBadge.textContent = '未音読';
+      reciteStatusBadge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-700';
+      startReciteBtn.disabled = false;
+      startReciteBtn.textContent = '🎤 マイクで音読認証を開始';
+      startReciteBtn.className = 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition active:scale-95';
+      speechTranscriptBox.textContent = '認識テキスト: （リセットされました）';
+      manualHoldElapsed = 0;
+      manualHoldTimerText.textContent = '0.0 / 6.0秒';
+      gameState.realAgreed = false;
+      realAgreeDot.classList.remove('checked');
+      fakeAgreeCb.checked = false;
+      fakeDisagreeCb.checked = false;
+      gameState.humanVerified = false;
+      ballPos = 10.0;
+      ballVelocity = 0;
+      holdSeconds = 0;
+      tiltSlider.value = 0;
+      humanVerifyBadge.textContent = '未認証（目標: 77%で3秒静止）';
+      humanVerifyBadge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-700';
+    }
+
+    // 本物の送信ボタン：フッターの「Inc.」
+    realSubmitTrigger.addEventListener('click', () => {
+      // バリデーションチェック（不備があれば煽りトーストで教えてくれる）
+      const nameVal = nameInput.value.trim();
+      if (!nameVal) {
+        triggerTrap('未入力送信（お名前）', 'お名前が未入力です！鏡文字でもいいので入力してください！');
+        return;
+      }
+
+      const phoneStr = gameState.phoneDigits.join('');
+      if (!/^(090|080|070)\d{8}$/.test(phoneStr)) {
+        triggerTrap('未入力送信（電話番号）', `電話番号(${phoneStr})が不正です！090/080/070から始まる11桁にしてください！`);
+        return;
+      }
+
+      const selectedYear = parseInt(birthYearSelect.value, 10);
+      const selectedDay = parseInt(birthDaySelect.value, 10);
+      if (!selectedYear || !selectedDay) {
+        triggerTrap('未入力送信（生年月日）', '生年月日の「年」と「日」を選択してください！');
+        return;
+      }
+
+      if (selectedYear !== gameState.currentYearMonth.year) {
+        triggerTrap('生年月日の西暦不一致', `誕生年(${selectedYear}年)と誕生月の西暦(${gameState.currentYearMonth.year}年)が一致していません！連打で遡ってください！`);
+        return;
+      }
+
+      if (!gameState.humanVerified) {
+        triggerTrap('未認証送信（人間証明）', '人間証明（77%で3秒静止）がまだ完了していません！ロボットお断り！');
+        return;
+      }
+
+      if (!gameState.termsReachedBottom) {
+        triggerTrap('規約未読送信', '利用規約を一番下までスクロールして読んでいません！（固定ピンを活用しよう）');
+        return;
+      }
+
+      if (!gameState.termsRecited) {
+        triggerTrap('規約未音読送信', '利用規約の音読宣誓が完了していません！声に出して読んでください！');
+        return;
+      }
+
+      if (!gameState.realAgreed) {
+        triggerTrap('真の同意未チェック', '利用規約に同意していません！（見出しの「規」の字の点をクリック！）');
+        return;
+      }
+
+      // 全条件クリア！リザルト画面表示
+      completeGame();
+    });
+
+    function completeGame() {
+      gameState.isCleared = true;
+      sfx.playFanfare();
+
+      const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+      const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const secs = String(elapsed % 60).padStart(2, '0');
+
+      document.getElementById('result-time').textContent = `${mins}:${secs}`;
+      document.getElementById('result-traps').textContent = `${gameState.trapCount} 回`;
+
+      // 称号判定
+      let title = '';
+      if (gameState.trapCount === 0) {
+        title = '👑 未来予知者（開発者本人ですか？）';
+      } else if (gameState.trapCount <= 4) {
+        title = '🧠 冷静沈着なUIハンター';
+      } else if (gameState.trapCount <= 12) {
+        title = '🛡️ 鋼のメンタルを持つ聖人';
+      } else if (gameState.trapCount <= 25) {
+        title = '🔥 満身創痍の不屈のチャレンジャー';
+      } else {
+        title = '💀 クソUIの完全なる被害者（お疲れ様でした）';
+      }
+      document.getElementById('result-title').textContent = title;
+
+      // 引っかかった罠一覧の描画
+      const listEl = document.getElementById('result-trap-list');
+      listEl.innerHTML = '';
+      if (gameState.triggeredTraps.size === 0) {
+        listEl.innerHTML = '<div class="text-emerald-400">・被害ゼロ！ノーミス完全制覇！</div>';
+      } else {
+        gameState.triggeredTraps.forEach((count, name) => {
+          const item = document.createElement('div');
+          item.className = 'flex justify-between border-b border-slate-800 pb-1';
+          item.innerHTML = `<span>・${name}</span><span class="text-red-400 font-bold">${count}回</span>`;
+          listEl.appendChild(item);
+        });
+      }
+
+      document.getElementById('result-modal').classList.remove('hidden');
+    }
+
+    /* ========================================================================
+       ギブアップ（攻略ヒント）モーダル制御
+       ======================================================================== */
+    const hintModal = document.getElementById('hint-modal');
+    document.getElementById('giveup-btn').addEventListener('click', () => {
+      hintModal.classList.remove('hidden');
+    });
+    document.getElementById('close-hint-btn').addEventListener('click', () => {
+      hintModal.classList.add('hidden');
+    });
+    document.getElementById('close-hint-btn-bottom').addEventListener('click', () => {
+      hintModal.classList.add('hidden');
+    });
+  </script>
+</body>
+</html>
